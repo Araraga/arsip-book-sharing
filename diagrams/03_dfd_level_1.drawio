@@ -1,0 +1,104 @@
+<mxfile host="app.diagrams.net" agent="Arsip" version="24.7.17" type="device">
+  <diagram id="dfd-level-1" name="3. DFD Level 1">
+    <mxGraphModel dx="1422" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="d1_title" value="DFD LEVEL 1 - CORE PROCESSES OF ARSIP APPLICATION" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=17;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="15" width="560" height="28" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1_user" value="User" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0EEFF;strokeColor=#5B4FE9;fontColor=#111827;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="385" width="130" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1_p1" value="1.0&#xa;Authentication &amp;&#xa;City Selection" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="290" y="70" width="160" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_p2" value="2.0&#xa;Manage Profile &amp;&#xa;Account Location" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="290" y="220" width="160" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_p3" value="3.0&#xa;Manage Books&#xa;(Add/Edit/Delete)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="290" y="375" width="160" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_p4" value="4.0&#xa;Search, Filter &amp;&#xa;Map Discovery" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="290" y="530" width="160" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_p5" value="5.0&#xa;Contact Owner&#xa;via WhatsApp" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#128C7E;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="290" y="685" width="160" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1_s1" value="D1 | Firestore: users" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=#FFF1ED;strokeColor=#FF7A59;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="660" y="185" width="210" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_s2" value="D2 | Firestore: books" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;right=0;fillColor=#ECFDF5;strokeColor=#059669;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="660" y="455" width="210" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1_ext_city" value="Indonesian Region API&#xa;&amp; Photon/Nominatim" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F8;strokeColor=#4B5563;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="85" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_ext_cld" value="Cloudinary API" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="295" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_ext_map" value="ArcGIS Tiles &amp; GPS" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F8;strokeColor=#4B5563;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="545" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_ext_wa" value="WhatsApp App" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#25D366;strokeColor=#128C7E;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="700" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="d1_e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=0.5;exitY=0;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_user" target="d1_p1">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="105" y="115" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=0.75;exitY=0;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_user" target="d1_p2">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="138" y="265" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_user" target="d1_p3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=0.75;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_user" target="d1_p4">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="138" y="575" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_user" target="d1_p5">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="105" y="730" /></Array></mxGeometry>
+        </mxCell>
+
+        <mxCell id="d1_e6" value="Save Account" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#FF7A59;exitX=1;exitY=0.7;entryX=0.25;entryY=0;" edge="1" parent="1" source="d1_p1" target="d1_s1">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="713" y="133" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e7" value="Update Profile" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#FF7A59;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_p2" target="d1_s1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_e8" value="Read Owner Info" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#FF7A59;exitX=0.25;exitY=1;entryX=1;entryY=0.25;" edge="1" parent="1" source="d1_s1" target="d1_p3">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="713" y="398" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e9" value="Book CRUD" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#059669;exitX=1;exitY=0.65;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_p3" target="d1_s2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_e10" value="Query Book List" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#059669;exitX=0.25;exitY=1;entryX=1;entryY=0.35;" edge="1" parent="1" source="d1_s2" target="d1_p4">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="713" y="562" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e11" value="Owner WhatsApp No" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;strokeColor=#FF7A59;exitX=0.75;exitY=1;entryX=1;entryY=0.3;" edge="1" parent="1" source="d1_s1" target="d1_p5">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="818" y="370" /><mxPoint x="930" y="370" /><mxPoint x="930" y="712" /></Array></mxGeometry>
+        </mxCell>
+
+        <mxCell id="d1_e12" value="Cities &amp; Coordinates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_p1" target="d1_ext_city">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_e13" value="Upload Photo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#059669;exitX=1;exitY=0.7;entryX=0;entryY=0.3;" edge="1" parent="1" source="d1_p2" target="d1_ext_cld">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="960" y="283" /><mxPoint x="960" y="313" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e14" value="Upload Cover" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#059669;exitX=0.92;exitY=0.8;entryX=0;entryY=0.7;" edge="1" parent="1" source="d1_p3" target="d1_ext_cld">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="530" y="447" /><mxPoint x="530" y="337" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d1_e15" value="Map Tiles &amp; GPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;exitX=1;exitY=0.65;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_p4" target="d1_ext_map">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_e16" value="wa.me Intent" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#128C7E;fontStyle=1;exitX=1;exitY=0.65;entryX=0;entryY=0.5;" edge="1" parent="1" source="d1_p5" target="d1_ext_wa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

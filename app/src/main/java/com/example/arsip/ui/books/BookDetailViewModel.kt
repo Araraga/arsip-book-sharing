@@ -4,12 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.arsip.data.Book
-import com.example.arsip.data.BooksRepository // <-- FIX 1: Gunakan Interface, bukan Implementasi
+import com.example.arsip.data.BooksRepository
 import com.example.arsip.data.ProfileRepository
 import com.example.arsip.data.UserProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import androidx.compose.runtime.getValue
@@ -18,7 +20,7 @@ import androidx.compose.runtime.setValue
 
 @HiltViewModel
 class BookDetailViewModel @Inject constructor(
-    private val repo: BooksRepository, // <-- FIX 1: Gunakan Interface, bukan Implementasi
+    private val repo: BooksRepository,
     private val profileRepository: ProfileRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -30,6 +32,9 @@ class BookDetailViewModel @Inject constructor(
     private val _owner = MutableStateFlow<UserProfile?>(null)
     val owner = _owner.asStateFlow()
 
+    var ownerLoaded by mutableStateOf(false)
+        private set
+
     var isOwner by mutableStateOf(false)
         private set
 
@@ -38,6 +43,8 @@ class BookDetailViewModel @Inject constructor(
 
     var isDeleting by mutableStateOf(false)
         private set
+
+    private var ownerJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -52,14 +59,22 @@ class BookDetailViewModel @Inject constructor(
     }
 
     private fun fetchOwnerProfile(ownerId: String) {
-        viewModelScope.launch {
-            try {
-                profileRepository.getUserProfile(ownerId).collect { userProfile ->
-                    _owner.value = userProfile
+        if (ownerId.isBlank()) {
+            _owner.value = null
+            ownerLoaded = true
+            return
+        }
+        ownerJob?.cancel()
+        ownerJob = viewModelScope.launch {
+            profileRepository.getUserProfile(ownerId)
+                .catch {
+                    _owner.value = null
+                    ownerLoaded = true
                 }
-            } catch (e: Exception) {
-                _owner.value = null
-            }
+                .collect { userProfile ->
+                    _owner.value = userProfile
+                    ownerLoaded = true
+                }
         }
     }
 

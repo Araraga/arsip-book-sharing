@@ -2,8 +2,11 @@
 
 package com.example.arsip.ui.auth
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -11,92 +14,72 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.arsip.R // <-- SESUAIKAN DENGAN NAMA PAKET APLIKASI ANDA
+import com.example.arsip.R
+import com.example.arsip.data.IndonesianCity
+import com.example.arsip.ui.components.arsipTextFieldColors
+import com.example.arsip.ui.theme.*
 
 @Composable
 fun AuthScreen(
     onAuthed: () -> Unit,
-    onPickMap: () -> Unit = {},
     vm: AuthViewModel = hiltViewModel()
 ) {
+    LaunchedEffect(vm.isRegister) {
+        if (vm.isRegister) {
+            vm.preloadCities()
+        }
+    }
+
     AuthContent(
         isRegister = vm.isRegister,
         email = vm.email,
         pass = vm.pass,
         name = vm.name,
         phoneNumber = vm.phoneNumber,
-        addressText = vm.addressText,
+        cityQuery = vm.cityQuery,
+        selectedCity = vm.selectedCity,
+        citySuggestions = vm.citySuggestions,
+        loadingCities = vm.loadingCities,
+        cityLoadError = vm.cityLoadError,
         busy = vm.busy,
         error = vm.error,
-        onToggle = { vm.isRegister = !vm.isRegister },
+        onModeChange = { registerMode ->
+            vm.isRegister = registerMode
+            vm.error = null
+        },
         onEmail = { vm.email = it },
         onPass = { vm.pass = it },
         onName = { vm.name = it },
         onPhoneNumber = { vm.phoneNumber = it },
-        onAddressText = { vm.addressText = it },
-        onPickMap = onPickMap,
+        onCityQueryChange = { vm.onCityQueryChange(it) },
+        onCitySelected = { vm.onCitySelected(it) },
         onSubmit = { vm.submit(onAuthed) },
         onGuest = { vm.guest(onAuthed) }
     )
-}
-
-@Composable
-private fun AuthHeader(isRegister: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(250.dp)
-            .background(
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(bottomStartPercent = 50, bottomEndPercent = 50)
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.padding(top = 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(100.dp)
-                    .background(Color.White, shape = CircleShape)
-                    .padding(15.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "Logo Aplikasi",
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = if (isRegister) "REGISTER" else "LOGIN",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    }
 }
 
 @Composable
@@ -106,230 +89,413 @@ private fun AuthContent(
     pass: String,
     name: String,
     phoneNumber: String,
-    addressText: String,
+    cityQuery: String,
+    selectedCity: IndonesianCity?,
+    citySuggestions: List<IndonesianCity>,
+    loadingCities: Boolean,
+    cityLoadError: String?,
     busy: Boolean,
     error: String?,
-    onToggle: () -> Unit,
+    onModeChange: (Boolean) -> Unit,
     onEmail: (String) -> Unit,
     onPass: (String) -> Unit,
     onName: (String) -> Unit,
     onPhoneNumber: (String) -> Unit,
-    onAddressText: (String) -> Unit,
+    onCityQueryChange: (String) -> Unit,
+    onCitySelected: (IndonesianCity) -> Unit,
     onSubmit: () -> Unit,
-    onGuest: () -> Unit,
-    onPickMap: () -> Unit = {}
+    onGuest: () -> Unit
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(BgCanvas)
     ) {
-        AuthHeader(isRegister = isRegister)
+        // Subtle editorial top gradient accent
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            BrandPrimarySoft,
+                            BgCanvas
+                        )
+                    )
+                )
+        )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = if (isRegister) "Silakan isi data diri Anda" else "Masuk untuk melanjutkan",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            error?.let {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            // Brand Mark
+            Surface(
+                modifier = Modifier
+                    .size(76.dp)
+                    .shadow(12.dp, RoundedCornerShape(22.dp), spotColor = BrandPrimary.copy(alpha = 0.25f)),
+                shape = RoundedCornerShape(22.dp),
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(14.dp)
                 ) {
-                    Text(
-                        text = it,
-                        modifier = Modifier.padding(16.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                    Image(
+                        painter = painterResource(id = R.drawable.logo),
+                        contentDescription = "Logo Arsip",
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(Modifier.height(16.dp))
             }
 
-            if (isRegister) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = onName,
-                    label = { Text("Nama Lengkap") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !busy
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
-                value = email,
-                onValueChange = onEmail,
-                label = { Text("Alamat Email") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                singleLine = true,
-                enabled = !busy
+            Text(
+                text = if (isRegister) "Buat Akun Baru" else "Selamat Datang",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
             )
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedTextField(
-                value = pass,
-                onValueChange = onPass,
-                label = { Text("Kata Sandi") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !busy,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                trailingIcon = {
-                    val image: ImageVector
-                    val description: String
-                    if (passwordVisible) {
-                        image = Icons.Filled.Visibility
-                        description = "Sembunyikan kata sandi"
-                    } else {
-                        image = Icons.Filled.VisibilityOff
-                        description = "Tampilkan kata sandi"
-                    }
-
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(imageVector = image, description)
-                    }
-                }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (isRegister)
+                    "Bergabung dan berbagi buku di kotamu"
+                else
+                    "Masuk untuk menjelajahi buku di sekitarmu",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
             )
-            Spacer(Modifier.height(16.dp))
 
-            if (isRegister) {
-                OutlinedTextField(
-                    value = phoneNumber,
-                    onValueChange = onPhoneNumber,
-                    label = { Text("Nomor WhatsApp (08xxxxxxxxx)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    enabled = !busy,
-                    placeholder = { Text("08123456789") }
-                )
-                Spacer(Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-                OutlinedTextField(
-                    value = addressText,
-                    onValueChange = onAddressText,
-                    label = { Text("Alamat Lengkap") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    enabled = !busy,
-                    placeholder = { Text("Jl. Contoh No. 123, Kota, Provinsi") }
-                )
-                Spacer(Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = onPickMap,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy
+            // Segmented Pill Switcher (Login / Register)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = SurfaceSubtle,
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp)
                 ) {
-                    Text("📍 Pilih Lokasi di Peta")
+                    ModeTab(
+                        title = "Masuk",
+                        selected = !isRegister,
+                        onClick = { if (!busy) onModeChange(false) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModeTab(
+                        title = "Daftar",
+                        selected = isRegister,
+                        onClick = { if (!busy) onModeChange(true) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                Spacer(Modifier.height(24.dp))
             }
 
-            Button(
-                onClick = onSubmit,
-                enabled = !busy,
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Form Card
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color.Black.copy(alpha = 0.06f)),
+                shape = RoundedCornerShape(24.dp),
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight)
             ) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    AnimatedVisibility(visible = error != null) {
+                        error?.let {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = StatusUnavailableBg
+                            ) {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = StatusUnavailableText,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (isRegister) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = onName,
+                            label = { Text("Nama Lengkap") },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = BrandPrimary) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = arsipTextFieldColors()
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = onEmail,
+                        label = { Text("Email") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = BrandPrimary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        enabled = !busy,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = arsipTextFieldColors()
                     )
-                } else {
-                    Text(if (isRegister) "DAFTAR SEKARANG" else "MASUK")
-                }
-            }
 
-            Spacer(Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = pass,
+                        onValueChange = onPass,
+                        label = { Text("Kata Sandi") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = BrandPrimary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !busy,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = arsipTextFieldColors(),
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                    contentDescription = if (passwordVisible) "Sembunyikan" else "Tampilkan",
+                                    tint = TextSecondary
+                                )
+                            }
+                        }
+                    )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onToggle, enabled = !busy) {
-                    Text(if (isRegister) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                    if (isRegister) {
+                        OutlinedTextField(
+                            value = phoneNumber,
+                            onValueChange = onPhoneNumber,
+                            label = { Text("Nomor WhatsApp") },
+                            placeholder = { Text("08123456789") },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = BrandPrimary) },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = arsipTextFieldColors()
+                        )
+
+                        // Indonesian City Autocomplete (Only selectable from API list)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = cityQuery,
+                                onValueChange = onCityQueryChange,
+                                label = { Text("Kota / Kabupaten (Indonesia)") },
+                                placeholder = { Text("Ketik nama kota, mis. Bandung") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.LocationCity,
+                                        contentDescription = null,
+                                        tint = if (selectedCity != null) StatusAvailableText else BrandPrimary
+                                    )
+                                },
+                                trailingIcon = {
+                                    when {
+                                        loadingCities -> CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = BrandPrimary
+                                        )
+                                        selectedCity != null -> Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = "Kota terpilih",
+                                            tint = StatusAvailableText
+                                        )
+                                    }
+                                },
+                                supportingText = {
+                                    Text(
+                                        text = when {
+                                            cityLoadError != null -> cityLoadError
+                                            selectedCity != null -> "Kota terverifikasi: ${selectedCity.displayName}"
+                                            else -> "Ketik dan pilih kota dari daftar yang muncul"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = when {
+                                            cityLoadError != null -> StatusUnavailableText
+                                            selectedCity != null -> StatusAvailableText
+                                            else -> TextSecondary
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                enabled = !busy,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = arsipTextFieldColors()
+                            )
+
+                            if (citySuggestions.isNotEmpty() && selectedCity == null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = BgCanvas,
+                                    border = BorderStroke(1.dp, BorderLight)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 220.dp)
+                                            .verticalScroll(rememberScrollState())
+                                    ) {
+                                        citySuggestions.forEachIndexed { idx, city ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { onCitySelected(city) }
+                                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.LocationCity,
+                                                    contentDescription = null,
+                                                    tint = BrandPrimary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = city.name,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = TextPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = city.provinceName,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = TextSecondary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            if (idx < citySuggestions.lastIndex) {
+                                                HorizontalDivider(color = BorderLight)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Button(
+                        onClick = onSubmit,
+                        enabled = !busy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandPrimary)
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.5.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = if (isRegister) "Daftar Sekarang" else "Masuk",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
             if (!isRegister) {
-                Spacer(Modifier.height(24.dp))
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                Spacer(Modifier.height(16.dp))
-                TextButton(onClick = onGuest, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Masuk Sebagai Tamu", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onGuest,
+                    enabled = !busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, BorderLight),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = SurfaceWhite,
+                        contentColor = TextSecondary
+                    )
+                ) {
+                    Text(
+                        "Masuk Sebagai Tamu",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
-private fun AuthPreviewLogin() {
-    MaterialTheme {
-        AuthContent(
-            isRegister = false,
-            email = "test@example.com",
-            pass = "password",
-            name = "",
-            phoneNumber = "",
-            addressText = "",
-            busy = false,
-            error = null,
-            onToggle = {},
-            onEmail = {},
-            onPass = {},
-            onName = {},
-            onPhoneNumber = {},
-            onAddressText = {},
-            onSubmit = {},
-            onGuest = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 720)
-@Composable
-private fun AuthPreviewRegister() {
-    MaterialTheme {
-        AuthContent(
-            isRegister = true,
-            email = "baru@example.com",
-            pass = "secure123",
-            name = "Pengguna Baru",
-            phoneNumber = "08123456789",
-            addressText = "Jl. Contoh Alamat No. 123",
-            busy = false,
-            error = null,
-            onToggle = {},
-            onEmail = {},
-            onPass = {},
-            onName = {},
-            onPhoneNumber = {},
-            onAddressText = {},
-            onSubmit = {},
-            onGuest = {}
-        )
+private fun ModeTab(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) SurfaceWhite else Color.Transparent,
+        shadowElevation = if (selected) 2.dp else 0.dp
+    ) {
+        Box(
+            modifier = Modifier.padding(vertical = 11.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) BrandPrimary else TextSecondary
+            )
+        }
     }
 }

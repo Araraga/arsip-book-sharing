@@ -21,13 +21,17 @@ object FirebaseModule {
     @Provides @Singleton
     fun provideFirestore(): FirebaseFirestore {
         val db = FirebaseFirestore.getInstance()
-        val settings = FirebaseFirestoreSettings.Builder()
-            .setLocalCacheSettings(
-                PersistentCacheSettings.newBuilder()
-                    .build()
-            )
-            .build()
-        db.firestoreSettings = settings
+        try {
+            val settings = FirebaseFirestoreSettings.Builder()
+                .setLocalCacheSettings(
+                    PersistentCacheSettings.newBuilder()
+                        .build()
+                )
+                .build()
+            db.firestoreSettings = settings
+        } catch (_: IllegalStateException) {
+            // Firestore already initialized with settings
+        }
         return db
     }
 

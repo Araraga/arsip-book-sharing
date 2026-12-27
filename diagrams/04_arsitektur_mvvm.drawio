@@ -1,0 +1,96 @@
+<mxfile host="app.diagrams.net" agent="Arsip" version="24.7.17" type="device">
+  <diagram id="arsitektur-mvvm" name="4. MVVM Architecture">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="a_title" value="SYSTEM ARCHITECTURE - MVVM + REPOSITORY + HILT DI" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=17;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="60" y="15" width="620" height="28" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a_ui" value="UI Layer (Jetpack Compose + Material 3 + Poppins)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0EEFF;strokeColor=#5B4FE9;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="65" width="1120" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui1" value="AuthScreen" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="110" width="145" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui2" value="HomeScreen" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="255" y="110" width="145" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui3" value="DiscoverScreen &amp; Map" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="425" y="110" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui4" value="MyBooks / Add / Edit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="620" y="110" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui5" value="BookDetailScreen" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="815" y="110" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ui6" value="Profile &amp; MapPicker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B4FE9;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="110" width="155" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a_vm" value="Presentation Layer (@HiltViewModel + StateFlow / Compose State)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF1ED;strokeColor=#FF7A59;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="230" width="1120" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm1" value="AuthViewModel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="275" width="150" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm2" value="HomeViewModel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="260" y="275" width="150" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm3" value="DiscoverViewModel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="435" y="275" width="165" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm4" value="Add / Edit / MyBooks VM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="625" y="275" width="175" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm5" value="BookDetailViewModel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="825" y="275" width="160" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vm6" value="Profile / MapPicker VM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#FF7A59;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="275" width="145" height="45" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a_data" value="Data &amp; Domain Layer (Repositories &amp; Services)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="390" width="1120" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a_d1" value="AuthRepository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="435" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_d2" value="BooksRepositoryImpl" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="305" y="435" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_d3" value="ProfileRepository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="525" y="435" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_d4" value="IndonesiaCityRepository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="745" y="435" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="a_d5" value="CloudinaryUploader" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="980" y="435" width="175" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a_ext" value="External Data Sources &amp; Cloud Services" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3F4F8;strokeColor=#6B7280;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="555" width="1120" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="a_x1" value="Firebase Auth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="598" width="190" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_x2" value="Cloud Firestore (Cache)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="305" y="598" width="220" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_x3" value="Indonesian Region API + Photon/Nominatim" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="555" y="598" width="265" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_x4" value="ArcGIS Map + Cloudinary + GPS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="850" y="598" width="305" height="45" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ae1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#4B5563;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="a_ui" target="a_vm"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae2" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#4B5563;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="a_vm" target="a_data"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae3" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#4B5563;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="a_data" target="a_ext"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

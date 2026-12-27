@@ -66,14 +66,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.text)
     implementation(libs.material)
 
-    implementation(platform("androidx.compose:compose-bom:2025.08.00")) // atau versi BOM kamu
-    implementation("androidx.compose.ui:ui-tooling-preview") // <-- WAJIB utk anotasi @Preview
-    debugImplementation("androidx.compose.ui:ui-tooling")
-
-    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("com.google.android.gms:play-services-maps:18.2.0")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.maps.android:maps-compose:4.3.3")
     implementation("org.osmdroid:osmdroid-android:6.1.18")
     implementation("androidx.compose.material:material-icons-extended")

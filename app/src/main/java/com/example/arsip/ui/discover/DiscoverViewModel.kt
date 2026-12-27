@@ -7,14 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.arsip.data.Book
 import com.example.arsip.data.BooksRepository
+import com.example.arsip.ui.map.calculateDistanceKm
+import com.example.arsip.ui.map.geocodeAddressText
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import org.osmdroid.util.GeoPoint
 import javax.inject.Inject
 
 enum class DiscoverSort { NEWEST, NEAREST }
@@ -30,9 +28,15 @@ class DiscoverViewModel @Inject constructor(
     val selectedCategory = MutableStateFlow("")
     val sort = MutableStateFlow(DiscoverSort.NEWEST)
 
-    // location for distance sorting (e.g., user's stored address)
-    var userLat by mutableStateOf<Double?>(null)
-    var userLng by mutableStateOf<Double?>(null)
+    // Account city location
+    var accountLat by mutableStateOf<Double?>(null)
+    var accountLng by mutableStateOf<Double?>(null)
+    var accountCityLabel by mutableStateOf("")
+
+    // Active map center (defaults to account city, can switch to GPS)
+    var activeLat by mutableStateOf<Double?>(null)
+    var activeLng by mutableStateOf<Double?>(null)
+    var usingGps by mutableStateOf(false)
 
     val categories: StateFlow<List<String>> = allBooks.map { list ->
         list.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
@@ -44,7 +48,10 @@ class DiscoverViewModel @Inject constructor(
             .filter {
                 val qq = q.trim().lowercase()
                 if (qq.isBlank()) true else
-                    it.title.lowercase().contains(qq) || it.category.lowercase().contains(qq)
+                    it.title.lowercase().contains(qq) ||
+                        it.author.lowercase().contains(qq) ||
+                        it.category.lowercase().contains(qq) ||
+                        it.addressText.lowercase().contains(qq)
             }
             .filter {
                 val c = cat.trim()
@@ -52,44 +59,72 @@ class DiscoverViewModel @Inject constructor(
             }
 
         res = when (s) {
-            DiscoverSort.NEWEST -> res.sortedByDescending { it.createdAt.toDate().time }
-            DiscoverSort.NEAREST -> res.sortedWith(compareBy { bookDistanceMeters(it) ?: Double.MAX_VALUE })
+            DiscoverSort.NEWEST -> res.sortedByDescending {
+                runCatching { it.createdAt.toDate().time }.getOrDefault(0L)
+            }
+            DiscoverSort.NEAREST -> res.sortedWith(compareBy { bookDistanceKm(it) ?: Double.MAX_VALUE })
         }
 
         res.toList()
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    private fun bookDistanceMeters(b: Book): Double? {
+    fun bookDistanceKm(b: Book): Double? {
         val la = b.lat ?: return null
         val ln = b.lng ?: return null
-        val ula = userLat ?: return null
-        val uln = userLng ?: return null
-        return haversineMeters(ula, uln, la, ln)
+        val ula = activeLat ?: accountLat ?: return null
+        val uln = activeLng ?: accountLng ?: return null
+        return calculateDistanceKm(ula, uln, la, ln)
     }
 
-    private fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371000.0
-        val p1 = Math.toRadians(lat1)
-        val p2 = Math.toRadians(lat2)
-        val dp = Math.toRadians(lat2 - lat1)
-        val dl = Math.toRadians(lon2 - lon1)
-        val a = kotlin.math.sin(dp / 2) * kotlin.math.sin(dp / 2) +
-            kotlin.math.cos(p1) * kotlin.math.cos(p2) *
-            kotlin.math.sin(dl / 2) * kotlin.math.sin(dl / 2)
-        val c = 2 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1 - a))
-        return r * c
+    fun formatLocationLabel(b: Book): String {
+        val city = b.addressText.split(",").firstOrNull()?.trim()?.ifBlank { null } ?: "Lokasi"
+        val dist = bookDistanceKm(b) ?: return city
+        val distText = when {
+            dist < 1.0 -> "${(dist * 1000).toInt()} m"
+            dist < 10.0 -> String.format("%.1f km", dist)
+            else -> "${dist.toInt()} km"
+        }
+        return "$city • $distText"
+    }
+
+    fun switchToGps(gps: GeoPoint) {
+        activeLat = gps.latitude
+        activeLng = gps.longitude
+        usingGps = true
+    }
+
+    fun switchToAccountCity() {
+        if (accountLat != null && accountLng != null) {
+            activeLat = accountLat
+            activeLng = accountLng
+            usingGps = false
+        }
     }
 
     init {
-        // Ambil lokasi user dari profil jika ada untuk sorting NEAREST dan pusat peta
         viewModelScope.launch {
             runCatching { repo.getMyAddress() }
-                .onSuccess { (_, la, ln) ->
-                    userLat = la
-                    userLng = ln
+                .onSuccess { (addr, la, ln) ->
+                    accountCityLabel = addr.split(",").firstOrNull()?.trim().orEmpty()
+                    if (la != null && ln != null && (la != 0.0 || ln != 0.0)) {
+                        accountLat = la
+                        accountLng = ln
+                        if (!usingGps) {
+                            activeLat = la
+                            activeLng = ln
+                        }
+                    } else if (addr.isNotBlank()) {
+                        val gp = geocodeAddressText(addr)
+                        if (gp != null) {
+                            accountLat = gp.latitude
+                            accountLng = gp.longitude
+                            if (!usingGps) {
+                                activeLat = gp.latitude
+                                activeLng = gp.longitude
+                            }
+                        }
+                    }
                 }
         }
     }
 }
-
-

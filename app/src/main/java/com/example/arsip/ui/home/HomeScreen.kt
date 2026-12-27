@@ -1,38 +1,45 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.example.arsip.ui.home
 
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.example.arsip.ui.components.*
+import com.example.arsip.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onClickBook: (String) -> Unit,
@@ -46,7 +53,8 @@ fun HomeScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
             vm.onLocationPermissionGranted()
         }
     }
@@ -56,156 +64,138 @@ fun HomeScreen(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
-
         if (hasPermission) {
             vm.onLocationPermissionGranted()
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgCanvas)
+    ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 96.dp)
         ) {
+            // Editorial Greeting Header
             item {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .offset(y = (-60).dp)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF6200EE),
-                                        Color(0xFF9D4EDD),
-                                        Color(0xFFBB86FC)
-                                    ),
-                                    startY = 0f,
-                                    endY = 800f
-                                )
-                            )
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 24.dp, bottom = 80.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Halo, ${state.userName} 👋",
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    letterSpacing = (-0.5).sp
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Temukan buku di sekitarmu atau bagikan koleksimu",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.White.copy(alpha = 0.95f),
-                                    lineHeight = 20.sp
-                                )
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (state.userCity.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = BrandPrimarySoft
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = BrandPrimary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = state.userCity,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = BrandPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Book,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(28.dp)
+                            Text(
+                                text = "Halo, ${state.userName}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Temukan buku menarik di sekitarmu",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+
+                        Spacer(Modifier.width(12.dp))
+
+                        Surface(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .shadow(6.dp, CircleShape, spotColor = BrandPrimary.copy(alpha = 0.2f)),
+                            shape = CircleShape,
+                            color = BrandPrimarySoft,
+                            border = BorderStroke(2.dp, SurfaceWhite)
+                        ) {
+                            if (!state.userPhotoUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = state.userPhotoUrl,
+                                    contentDescription = "Avatar",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
                                 )
+                            } else {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = state.userName.firstOrNull()?.uppercase() ?: "A",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BrandPrimary
+                                    )
+                                }
                             }
                         }
                     }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    ArsipSearchBar(
+                        query = state.searchQuery,
+                        onQueryChange = { vm.onSearchQueryChange(it) },
+                        placeholder = "Cari judul, penulis, atau kategori..."
+                    )
                 }
             }
 
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .offset(y = (-80).dp)
-                        .shadow(
-                            elevation = 8.dp,
-                            shape = RoundedCornerShape(16.dp),
-                            spotColor = Color(0xFF6200EE).copy(alpha = 0.25f)
-                        ),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = Color(0xFF6200EE),
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        BasicTextField(
-                            value = state.searchQuery,
-                            onValueChange = { vm.onSearchQueryChange(it) },
-                            modifier = Modifier.weight(1f),
-                            textStyle = LocalTextStyle.current.copy(
-                                fontSize = 16.sp,
-                                color = Color(0xFF1C1B1F)
-                            ),
-                            decorationBox = { innerTextField ->
-                                if (state.searchQuery.isEmpty()) {
-                                    Text(
-                                        "Cari judul, penulis, atau tag...",
-                                        fontSize = 16.sp,
-                                        color = Color(0xFF79747E)
-                                    )
-                                }
-                                innerTextField()
-                            },
-                            singleLine = true
-                        )
-                    }
-                }
-            }
-
+            // Filter Pills
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    modifier = Modifier.offset(y = (-60).dp)
+                    contentPadding = PaddingValues(horizontal = 20.dp)
                 ) {
                     item {
-                        FilterChip(
+                        HomeFilterPill(
+                            label = "Terdekat",
+                            icon = Icons.Default.LocationOn,
                             selected = state.selectedFilter == "terdekat",
                             onClick = {
                                 val hasPermission = ContextCompat.checkSelfPermission(
                                     context, Manifest.permission.ACCESS_FINE_LOCATION
                                 ) == PackageManager.PERMISSION_GRANTED
-
                                 if (hasPermission) {
                                     vm.onFilterSelect("terdekat")
                                 } else {
+                                    vm.onFilterSelect("terdekat")
                                     locationPermissionLauncher.launch(
                                         arrayOf(
                                             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -213,144 +203,71 @@ fun HomeScreen(
                                         )
                                     )
                                 }
-                            },
-                            label = {
-                                Text(
-                                    "📍 Terdekat",
-                                    fontWeight = if (state.selectedFilter == "terdekat") FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF6200EE),
-                                selectedLabelColor = Color.White,
-                                containerColor = Color(0xFFF3E8FF)
-                            )
+                            }
                         )
                     }
                     item {
-                        FilterChip(
+                        HomeFilterPill(
+                            label = "Terbaru",
+                            icon = Icons.Default.Schedule,
                             selected = state.selectedFilter == "terbaru",
-                            onClick = { vm.onFilterSelect("terbaru") },
-                            label = {
-                                Text(
-                                    "🕒 Terbaru",
-                                    fontWeight = if (state.selectedFilter == "terbaru") FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF6200EE),
-                                selectedLabelColor = Color.White,
-                                containerColor = Color(0xFFF3E8FF)
-                            )
+                            onClick = { vm.onFilterSelect("terbaru") }
+                        )
+                    }
+                    item {
+                        HomeFilterPill(
+                            label = "Semua",
+                            icon = Icons.Default.AutoAwesome,
+                            selected = state.selectedFilter == "semua",
+                            onClick = { vm.onFilterSelect("semua") }
                         )
                     }
                 }
+                Spacer(Modifier.height(22.dp))
             }
 
+            // Highlighted Books Carousel
             if (state.highlightedBooks.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .offset(y = (-50).dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Pilihan Terbaik",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1C1B1F)
-                            )
-                            Text(
-                                text = "✨ Rekomendasi untuk kamu",
-                                fontSize = 13.sp,
-                                color = Color(0xFF79747E),
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
+                    SectionHeader(
+                        title = "Pilihan Terbaik",
+                        subtitle = "Koleksi populer siap dipinjam",
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
                 }
 
                 item {
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        modifier = Modifier.offset(y = (-40).dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp)
                     ) {
-                        items(state.highlightedBooks) { book ->
-                            Card(
-                                modifier = Modifier
-                                    .width(160.dp)
-                                    .height(240.dp)
-                                    .clickable { onClickBook(book.id) },
-                                shape = RoundedCornerShape(16.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                    AsyncImage(
-                                        model = book.imageUrls.firstOrNull(),
-                                        contentDescription = book.title,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                brush = Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        Color.Transparent,
-                                                        Color.Black.copy(alpha = 0.7f)
-                                                    ),
-                                                    startY = 200f
-                                                )
-                                            )
-                                    )
-                                    Text(
-                                        text = book.title,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 2,
-                                        lineHeight = 18.sp,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
-                                            .padding(14.dp)
-                                    )
-                                }
-                            }
+                        items(
+                            items = state.highlightedBooks,
+                            key = { "feat_${it.id}" }
+                        ) { book ->
+                            FeaturedBookCard(
+                                book = book,
+                                onClick = { onClickBook(book.id) }
+                            )
                         }
                     }
+                    Spacer(Modifier.height(26.dp))
                 }
             }
 
+            // Nearby Books Section
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                        .offset(y = if (state.highlightedBooks.isNotEmpty()) (-10).dp else (-30).dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Buku di Sekitar",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1C1B1F)
-                        )
-                        Text(
-                            text = "📍 Tersedia untuk dipinjam",
-                            fontSize = 13.sp,
-                            color = Color(0xFF79747E),
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
+                SectionHeader(
+                    title = when (state.selectedFilter) {
+                        "terdekat" -> "Buku di Sekitar"
+                        "terbaru" -> "Baru Ditambahkan"
+                        else -> "Semua Koleksi"
+                    },
+                    subtitle = "${state.nearbyBooks.size} buku tersedia untuk dipinjam",
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+                Spacer(Modifier.height(12.dp))
             }
 
             if (state.isLoading) {
@@ -358,167 +275,95 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(200.dp)
-                            .offset(y = (-10).dp),
+                            .height(180.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            color = Color(0xFF6200EE),
-                            strokeWidth = 3.dp
-                        )
+                        CircularProgressIndicator(color = BrandPrimary, strokeWidth = 3.dp)
                     }
                 }
-            }
-
-            if (!state.isLoading && state.nearbyBooks.isEmpty()) {
+            } else if (state.nearbyBooks.isEmpty()) {
                 item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .offset(y = (-10).dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFFF3E8FF)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "📚",
-                                fontSize = 56.sp
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Belum ada buku tersedia",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1C1B1F)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Coba ubah filter atau bagikan buku Anda untuk memulai berbagi dengan komunitas!",
-                                fontSize = 15.sp,
-                                color = Color(0xFF49454F),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Default.MenuBook,
+                        title = "Belum ada buku ditemukan",
+                        subtitle = if (state.selectedFilter == "terdekat")
+                            "Coba pilih filter 'Semua' atau 'Terbaru', atau bagikan bukumu sendiri!"
+                        else
+                            "Bagikan buku koleksimu untuk mulai membangun komunitas membaca.",
+                        actionLabel = if (state.selectedFilter == "terdekat") "Lihat Semua Buku" else "Bagikan Buku",
+                        onAction = {
+                            if (state.selectedFilter == "terdekat") vm.onFilterSelect("semua")
+                            else onAddBook()
+                        },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
                 }
-            }
-
-            if (!state.isLoading && state.nearbyBooks.isNotEmpty()) {
-                items(
+            } else {
+                itemsIndexed(
                     items = state.nearbyBooks,
-                    key = { book -> book.id }
-                ) { book ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                            .offset(y = (-10).dp)
-                            .clickable { onClickBook(book.id) },
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Card(
-                                modifier = Modifier.size(90.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                            ) {
-                                AsyncImage(
-                                    model = book.imageUrls.firstOrNull(),
-                                    contentDescription = book.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = book.title,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1C1B1F),
-                                    maxLines = 2,
-                                    lineHeight = 22.sp
-                                )
-
-                                if (book.author.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = book.author,
-                                        fontSize = 14.sp,
-                                        color = Color(0xFF49454F),
-                                        maxLines = 1,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = Color(0xFF6200EE),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = state.calculateDistance(book),
-                                        fontSize = 13.sp,
-                                        color = Color(0xFF6200EE),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            Icon(
-                                Icons.Default.KeyboardArrowRight,
-                                contentDescription = "Detail",
-                                tint = Color(0xFF6200EE),
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
+                    key = { index, book -> "${book.id}_$index" }
+                ) { _, book ->
+                    BookListCard(
+                        book = book,
+                        locationLabel = state.calculateDistance(book),
+                        onClick = { onClickBook(book.id) },
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                    )
                 }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(100.dp))
             }
         }
 
+        // Modern Extended FAB
         FloatingActionButton(
             onClick = onAddBook,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(20.dp)
-                .navigationBarsPadding(),
-            containerColor = Color(0xFF6200EE),
+                .padding(end = 20.dp, bottom = 16.dp)
+                .shadow(12.dp, RoundedCornerShape(18.dp), spotColor = BrandPrimary.copy(alpha = 0.35f)),
+            containerColor = BrandPrimary,
             contentColor = Color.White,
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Icon(
                 Icons.Default.Add,
                 contentDescription = "Tambah Buku",
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeFilterPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = if (selected) BrandPrimary else SurfaceWhite,
+        border = if (selected) null else BorderStroke(1.dp, BorderLight)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else BrandPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Color.White else TextPrimary
             )
         }
     }

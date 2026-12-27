@@ -2,256 +2,416 @@
 
 package com.example.arsip.ui.map
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import kotlinx.coroutines.Dispatchers
+import com.example.arsip.ui.components.ArsipSearchBar
+import com.example.arsip.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
-import java.net.URLEncoder
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
-fun MapPickerScreen(nav: NavController) {
+fun MapPickerScreen(
+    nav: NavController,
+    vm: MapPickerViewModel = hiltViewModel()
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Configuration.getInstance().userAgentValue = ctx.packageName }
 
-    // --- State utama ---
-    var point by remember { mutableStateOf(GeoPoint(-6.200000, 106.816666)) } // Jakarta default
+    var point by remember { mutableStateOf(GeoPoint(-6.200000, 106.816666)) }
+    var hasCenteredOnAccount by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf<String?>(null) }
+    var loadingLocation by remember { mutableStateOf(false) }
 
-    // --- State search kota & suggestion ---
-    var cityQuery by remember { mutableStateOf("") }
-    var suggestions by remember { mutableStateOf<List<CitySuggestion>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var suggestions by remember { mutableStateOf<List<PlaceSuggestion>>(emptyList()) }
     var loadingSuggest by remember { mutableStateOf(false) }
 
-    // Debounce fetch suggestion saat user mengetik
-    LaunchedEffect(cityQuery) {
-        val q = cityQuery.trim()
+    // Center on user's account city once loaded
+    LaunchedEffect(vm.accountCityPoint) {
+        val accPoint = vm.accountCityPoint
+        if (accPoint != null && !hasCenteredOnAccount) {
+            hasCenteredOnAccount = true
+            point = accPoint
+            address = vm.accountCityLabel.ifBlank { reverseGeocodeClean(accPoint.latitude, accPoint.longitude) }
+        }
+    }
+
+    val moveToCurrentGps: () -> Unit = {
+        scope.launch {
+            loadingLocation = true
+            val gps = fetchDeviceLocation(ctx)
+            if (gps != null) {
+                point = gps
+                address = reverseGeocodeClean(gps.latitude, gps.longitude)
+            }
+            loadingLocation = false
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        if (perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            moveToCurrentGps()
+        }
+    }
+
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
         if (q.length < 2) {
             suggestions = emptyList()
             return@LaunchedEffect
         }
         loadingSuggest = true
-        delay(320)
-        suggestions = runCatching { fetchCitySuggestions(ctx, q) }.getOrElse { emptyList() }
+        delay(280)
+        suggestions = runCatching { searchPlacesIndonesia(q) }.getOrElse { emptyList() }
         loadingSuggest = false
     }
 
-    Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text("Pilih Lokasi") }) },
-        bottomBar = {
-            Surface(tonalElevation = 2.dp, shadowElevation = 8.dp, modifier = Modifier.imePadding()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        address ?: "Tap peta untuk memilih",
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Button(onClick = {
-                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_lat", point.latitude)
-                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_lng", point.longitude)
-                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_address", address ?: "")
-                        nav.navigateUp()
-                    }) { Text("Pilih") }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Clean CartoDB Voyager Map
+        CleanPickerMap(
+            modifier = Modifier.fillMaxSize(),
+            context = ctx,
+            center = point,
+            onPick = { gp ->
+                point = gp
+                scope.launch {
+                    address = reverseGeocodeClean(gp.latitude, gp.longitude)
                 }
             }
-        }
-    ) { inner ->
-        // Layering: Map di belakang, UI floating di depan (Box: urutan terakhir = paling depan)
-        Box(
-            Modifier
-                .padding(inner)
-                .fillMaxSize()
+        )
+
+        // Top Floating Header + Search
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // --- Peta ---
-            AndroidMap(
-                modifier = Modifier.fillMaxSize(),
-                context = ctx,
-                center = point,
-                onPick = { gp ->
-                    point = gp
-                    scope.launch {
-                        address = reverseGeocodeNominatim(ctx, gp.latitude, gp.longitude)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .shadow(8.dp, CircleShape)
+                        .clickable { nav.navigateUp() },
+                    shape = CircleShape,
+                    color = SurfaceWhite
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = TextPrimary
+                        )
                     }
                 }
-            )
 
-            // --- Search floating bar + suggestions (di depan peta) ---
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                // Kartu “mengambang” di atas peta
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    shadowElevation = 12.dp,
-                    tonalElevation = 4.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = cityQuery,
-                            onValueChange = { cityQuery = it },
-                            label = { Text("Kota (mis. Bandung)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                ArsipSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Cari kota atau lokasi...",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Quick chips: Lokasi Saya & Kota Akun
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = {
+                        val hasPerm = ContextCompat.checkSelfPermission(
+                            ctx, Manifest.permission.ACCESS_FINE_LOCATION
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasPerm) {
+                            moveToCurrentGps()
+                        } else {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+                    },
+                    label = {
+                        Text(
+                            if (loadingLocation) "Mencari GPS..." else "Lokasi Saat Ini",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        Button(
-                            onClick = {
-                                val q = cityQuery.trim()
-                                if (q.isNotEmpty()) {
-                                    scope.launch {
-                                        loadingSuggest = true
-                                        geocodeCity(ctx, q)?.let { gp ->
-                                            point = gp
-                                            address = reverseGeocodeNominatim(ctx, gp.latitude, gp.longitude)
-                                        }
-                                        loadingSuggest = false
-                                    }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = BrandPrimary
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(containerColor = SurfaceWhite),
+                    border = BorderStroke(1.dp, BorderLight),
+                    shape = RoundedCornerShape(50)
+                )
+
+                vm.accountCityPoint?.let { accPoint ->
+                    AssistChip(
+                        onClick = {
+                            point = accPoint
+                            address = vm.accountCityLabel.ifBlank { null }
+                            scope.launch {
+                                if (address.isNullOrBlank()) {
+                                    address = reverseGeocodeClean(accPoint.latitude, accPoint.longitude)
                                 }
                             }
-                        ) { Text("Cari") }
-                    }
+                        },
+                        label = {
+                            Text(
+                                "Kota Akun",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.LocationCity,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = BrandPrimary
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(containerColor = SurfaceWhite),
+                        border = BorderStroke(1.dp, BorderLight),
+                        shape = RoundedCornerShape(50)
+                    )
                 }
+            }
 
-                // Dropdown suggestions (jika ada)
-                if (loadingSuggest || suggestions.isNotEmpty()) {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        shadowElevation = 10.dp,
-                        tonalElevation = 2.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                    ) {
-                        if (loadingSuggest) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Mencari kota…")
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 260.dp)
-                            ) {
-                                items(suggestions) { s ->
-                                    Column(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                // pilih suggestion -> pindah peta & isi alamat
-                                                val gp = GeoPoint(s.lat, s.lon)
-                                                point = gp
-                                                cityQuery = s.primary // isi input dengan pilihan
-                                                scope.launch {
-                                                    address = reverseGeocodeNominatim(ctx, s.lat, s.lon)
-                                                }
-                                                suggestions = emptyList() // tutup dropdown
-                                            }
-                                            .padding(12.dp)
+            // Suggestions dropdown
+            if (loadingSuggest || suggestions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 12.dp,
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderLight),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (loadingSuggest) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = BrandPrimary)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Mencari lokasi...", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                        ) {
+                            items(suggestions) { s ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val gp = GeoPoint(s.lat, s.lon)
+                                            point = gp
+                                            searchQuery = ""
+                                            suggestions = emptyList()
+                                            address = listOf(s.primary, s.secondary)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(", ")
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(BrandPrimarySoft),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Text(s.primary, style = MaterialTheme.typography.titleSmall)
-                                        if (s.secondary.isNotEmpty()) {
-                                            Spacer(Modifier.height(2.dp))
+                                        Icon(
+                                            Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = BrandPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            s.primary,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextPrimary
+                                        )
+                                        if (s.secondary.isNotBlank()) {
                                             Text(
                                                 s.secondary,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = TextSecondary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
-                                    Divider()
                                 }
+                                HorizontalDivider(color = BorderLight)
                             }
                         }
                     }
                 }
             }
         }
+
+        // Bottom Confirmation Card
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(16.dp)
+                .shadow(16.dp, RoundedCornerShape(24.dp)),
+            shape = RoundedCornerShape(24.dp),
+            color = SurfaceWhite,
+            border = BorderStroke(1.dp, BorderLight)
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(BrandPrimarySoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Lokasi Terpilih",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = address ?: "Ketuk peta untuk memilih titik lokasi",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_lat", point.latitude)
+                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_lng", point.longitude)
+                        nav.previousBackStackEntry?.savedStateHandle?.set("picked_address", address ?: "")
+                        nav.navigateUp()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandPrimary)
+                ) {
+                    Text(
+                        "Gunakan Lokasi Ini",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
     }
 }
 
-/* ===================== MAP ===================== */
-
 @Composable
-private fun AndroidMap(
+private fun CleanPickerMap(
     modifier: Modifier,
     context: Context,
     center: GeoPoint,
     onPick: (GeoPoint) -> Unit
 ) {
+    val defaultPin = remember { createDefaultPinDrawable(context) }
+
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         factory = {
             MapView(context).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
-                controller.setZoom(16.0)
+                setTileSource(CleanMapTileSource)
+                setMultiTouchControls(true)
+                controller.setZoom(14.0)
                 controller.setCenter(center)
 
-                // Marker awal
                 val marker = Marker(this).apply {
                     position = center
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon = defaultPin
                 }
                 overlays.add(marker)
                 tag = marker
 
-                // Tap di peta -> pindah marker
                 val events = object : MapEventsReceiver {
                     override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
                         (tag as Marker).position = p
@@ -268,104 +428,9 @@ private fun AndroidMap(
             val m = map.tag as Marker
             if (m.position != center) {
                 m.position = center
-                map.controller.setCenter(center)
+                map.controller.animateTo(center)
                 map.invalidate()
             }
         }
     )
 }
-
-/* ===================== GEOCODING (Nominatim) ===================== */
-
-private data class CitySuggestion(
-    val primary: String,   // nama kota singkat
-    val secondary: String, // baris alamat tambahan
-    val lat: Double,
-    val lon: Double
-)
-
-private suspend fun fetchCitySuggestions(ctx: Context, q: String): List<CitySuggestion> =
-    withContext(Dispatchers.IO) {
-        val client = OkHttpClient()
-        val qq = URLEncoder.encode(q, Charsets.UTF_8.name())
-        val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&" +
-                "limit=8&accept-language=id&q=$qq"
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "${ctx.packageName} (contact: you@example.com)")
-            .build()
-        runCatching {
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use emptyList<CitySuggestion>()
-                val arr = JSONArray(res.body?.string() ?: "[]")
-                buildList {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        val addr = o.optJSONObject("address")
-                        val cityLike = addr?.optString("city")
-                            ?: addr?.optString("town")
-                            ?: addr?.optString("village")
-                            ?: ""
-                        val state = addr?.optString("state") ?: ""
-                        val country = addr?.optString("country") ?: ""
-                        val primary = when {
-                            cityLike.isNotBlank() -> cityLike
-                            else -> o.optString("display_name").split(",").firstOrNull()?.trim().orEmpty()
-                        }
-                        val secondary = listOfNotNull(
-                            addr?.optString("county")?.takeIf { it.isNotBlank() },
-                            state.takeIf { it.isNotBlank() },
-                            country.takeIf { it.isNotBlank() }
-                        ).joinToString(" · ")
-
-                        add(
-                            CitySuggestion(
-                                primary = primary,
-                                secondary = secondary,
-                                lat = o.getString("lat").toDouble(),
-                                lon = o.getString("lon").toDouble()
-                            )
-                        )
-                    }
-                }
-            }
-        }.getOrElse { emptyList() }
-    }
-
-private suspend fun reverseGeocodeNominatim(ctx: Context, lat: Double, lon: Double): String? =
-    withContext(Dispatchers.IO) {
-        val client = OkHttpClient()
-        val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$lat&lon=$lon&accept-language=id"
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "${ctx.packageName} (contact: you@example.com)")
-            .build()
-        runCatching {
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null
-                val body = res.body?.string() ?: return@use null
-                JSONObject(body).optString("display_name")
-            }
-        }.getOrNull()
-    }
-
-private suspend fun geocodeCity(ctx: Context, city: String): GeoPoint? =
-    withContext(Dispatchers.IO) {
-        val client = OkHttpClient()
-        val q = URLEncoder.encode(city, Charsets.UTF_8.name())
-        val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=id&q=$q"
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "${ctx.packageName} (contact: you@example.com)")
-            .build()
-        runCatching {
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null
-                val body = res.body?.string() ?: return@use null
-                val arr = JSONArray(body)
-                if (arr.length() == 0) return@use null
-                val obj = arr.getJSONObject(0)
-                GeoPoint(obj.getString("lat").toDouble(), obj.getString("lon").toDouble())
-            }
-        }.getOrNull()
-    }

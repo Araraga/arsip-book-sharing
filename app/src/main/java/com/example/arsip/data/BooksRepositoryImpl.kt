@@ -4,12 +4,15 @@ package com.example.arsip.data
 
 import android.net.Uri
 import com.example.arsip.upload.ImageUploader
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.util.Date
 import javax.inject.Inject
 
 class BooksRepositoryImpl @Inject constructor(
@@ -17,6 +20,38 @@ class BooksRepositoryImpl @Inject constructor(
     private val db: FirebaseFirestore,
     private val uploader: ImageUploader
 ) : BooksRepository {
+
+    private fun DocumentSnapshot.toBookSafe(): Book? {
+        if (!exists()) return null
+        return runCatching {
+            val rawCreated = get("createdAt")
+            val ts = when (rawCreated) {
+                is Timestamp -> rawCreated
+                is Date -> Timestamp(rawCreated)
+                is Long -> Timestamp(Date(rawCreated))
+                else -> Timestamp.now()
+            }
+            @Suppress("UNCHECKED_CAST")
+            val urls = (get("imageUrls") as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+            Book(
+                id = id,
+                title = getString("title") ?: "",
+                author = getString("author") ?: "",
+                desc = getString("desc") ?: "",
+                imageUrls = urls,
+                ownerId = getString("ownerId") ?: "",
+                ownerName = getString("ownerName") ?: "",
+                ownerPhone = getString("ownerPhone") ?: "",
+                ownerPhotoUrl = getString("ownerPhotoUrl") ?: "",
+                category = getString("category") ?: "",
+                addressText = getString("addressText") ?: "",
+                isAvailable = getBoolean("isAvailable") ?: true,
+                lat = (get("lat") as? Number)?.toDouble(),
+                lng = (get("lng") as? Number)?.toDouble(),
+                createdAt = ts
+            )
+        }.getOrNull()
+    }
 
     override fun myBooksFlow(): Flow<List<Book>> = callbackFlow {
         val uid = auth.currentUser?.uid
@@ -35,8 +70,7 @@ class BooksRepositoryImpl @Inject constructor(
                     return@addSnapshotListener
                 }
                 val items = snap?.documents?.mapNotNull { doc ->
-                    val b = doc.toObject(Book::class.java) ?: return@mapNotNull null
-                    b.apply { id = doc.id }
+                    doc.toBookSafe()
                 }.orEmpty()
                     .sortedByDescending { it.createdAt.toDate().time }
 
@@ -56,8 +90,7 @@ class BooksRepositoryImpl @Inject constructor(
                     return@addSnapshotListener
                 }
                 val items = snap?.documents?.mapNotNull { doc ->
-                    val b = doc.toObject(Book::class.java) ?: return@mapNotNull null
-                    b.apply { id = doc.id }
+                    doc.toBookSafe()
                 }.orEmpty()
                     .sortedByDescending { it.createdAt.toDate().time }
 
@@ -77,6 +110,11 @@ class BooksRepositoryImpl @Inject constructor(
         lat: Double?, lng: Double?
     ): Result<Unit> = runCatching {
         val uid = auth.currentUser?.uid ?: error("User belum login")
+        val userDoc = runCatching { db.collection("users").document(uid).get().await() }.getOrNull()
+        val ownerName = userDoc?.getString("displayName").orEmpty()
+        val ownerPhone = (userDoc?.get("phoneNumber") ?: userDoc?.get("phone") ?: userDoc?.get("whatsapp"))?.toString().orEmpty()
+        val ownerPhotoUrl = userDoc?.getString("photoUrl").orEmpty()
+
         val urls = images.map { uploader.uploadOne(it) }
         val entity = Book(
             title = title,
@@ -85,6 +123,9 @@ class BooksRepositoryImpl @Inject constructor(
             category = category,
             imageUrls = urls,
             ownerId = uid,
+            ownerName = ownerName,
+            ownerPhone = ownerPhone,
+            ownerPhotoUrl = ownerPhotoUrl,
             addressText = addressText,
             lat = lat,
             lng = lng
@@ -117,22 +158,28 @@ class BooksRepositoryImpl @Inject constructor(
 
     override suspend fun getMyAddress(): Triple<String, Double?, Double?> {
         val uid = auth.currentUser?.uid ?: return Triple("", null, null)
-        val d = db.collection("users").document(uid).get().await()
-        val t = d.getString("addressText") ?: ""
-        val la = d.getDouble("lat")
-        val ln = d.getDouble("lng")
-        return Triple(t, la, ln)
+        return runCatching {
+            val d = db.collection("users").document(uid).get().await()
+            val t = d.getString("addressText") ?: ""
+            val la = (d.get("lat") as? Number)?.toDouble()
+            val ln = (d.get("lng") as? Number)?.toDouble()
+            Triple(t, la, ln)
+        }.getOrElse { Triple("", null, null) }
     }
 
     override fun getBook(id: String): Flow<Book?> = callbackFlow {
+        if (id.isBlank()) {
+            trySend(null)
+            close()
+            return@callbackFlow
+        }
         val reg = db.collection("books").document(id)
             .addSnapshotListener { snap, e ->
                 if (e != null || snap == null || !snap.exists()) {
                     trySend(null)
                     return@addSnapshotListener
                 }
-                val book = snap.toObject(Book::class.java)?.apply { this.id = snap.id }
-                trySend(book)
+                trySend(snap.toBookSafe())
             }
         awaitClose { reg.remove() }
     }

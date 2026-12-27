@@ -14,6 +14,9 @@ data class Book(
     val imageUrls: List<String> = emptyList(),
 
     val ownerId: String = "",
+    val ownerName: String = "",
+    val ownerPhone: String = "",
+    val ownerPhotoUrl: String = "",
     val category: String = "",
     val addressText: String = "",
 

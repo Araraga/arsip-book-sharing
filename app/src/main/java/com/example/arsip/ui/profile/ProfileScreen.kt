@@ -5,6 +5,7 @@ package com.example.arsip.ui.profile
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,21 +14,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt // <-- Import ikon kamera
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.example.arsip.ui.components.arsipTextFieldColors
+import com.example.arsip.ui.theme.*
 
 @Composable
 fun ProfileScreen(
@@ -37,42 +45,28 @@ fun ProfileScreen(
     vm: ProfileViewModel = hiltViewModel()
 ) {
     val snap by vm.snap.collectAsState()
-    val displayName = snap?.getString("displayName") ?: "-"
+    val displayName = snap?.getString("displayName")?.takeIf { it.isNotBlank() } ?: "-"
     val photoUrl = snap?.getString("photoUrl")
-    val addressText = snap?.getString("addressText") ?: "Alamat belum diatur"
+    val addressText = snap?.getString("addressText")?.takeIf { it.isNotBlank() } ?: "Kota belum diatur"
+    val phoneNumber = snap?.getString("phoneNumber")?.takeIf { it.isNotBlank() } ?: "Belum diatur"
 
     val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? -> if (uri != null) vm.updatePhoto(uri) }
 
-    LaunchedEffect(navController) {
-        val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
-        savedStateHandle?.let { handle ->
-            handle.getLiveData<Double>("picked_lat").observeForever { lat ->
-                handle.getLiveData<Double>("picked_lng").observeForever { lng ->
-                    handle.getLiveData<String>("picked_address").observeForever { address ->
-                        if (lat != null && lng != null && address != null) {
-                            vm.onLatLngSelected(lat, lng)
-                            vm.tmpAddr = address
-                            // Reset data untuk mencegah trigger berulang
-                            handle.remove<Double>("picked_lat")
-                            handle.remove<Double>("picked_lng")
-                            handle.remove<String>("picked_address")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgCanvas),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Editorial Profile Header
         item {
             ProfileHeaderContent(
                 photoUrl = photoUrl,
                 displayName = displayName,
+                cityBadge = addressText.split(",").firstOrNull()?.trim().orEmpty(),
                 nameInput = vm.name,
                 onNameChange = { vm.name = it },
                 onSaveName = { vm.saveName() },
@@ -80,78 +74,155 @@ fun ProfileScreen(
             )
         }
 
+        // WhatsApp Card
         item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Nomor WhatsApp", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    val phoneNumber = snap?.getString("phoneNumber") ?: "Belum diatur"
-                    Text(
-                        text = if (phoneNumber.isNotBlank() && phoneNumber != "Belum diatur") phoneNumber else "Nomor WhatsApp belum diatur",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (phoneNumber.isNotBlank() && phoneNumber != "Belum diatur")
-                            MaterialTheme.colorScheme.onSurface
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (phoneNumber.isBlank() || phoneNumber == "Belum diatur") {
-                        Spacer(Modifier.height(8.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(BrandPrimarySoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Phone,
+                            contentDescription = null,
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = "💡 Nomor WhatsApp diperlukan agar orang lain dapat menghubungi Anda untuk meminjam buku",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Nomor WhatsApp",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = phoneNumber,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (phoneNumber == "Belum diatur") TextMuted else TextPrimary
                         )
                     }
                 }
             }
         }
 
+        // City & Location Card
         item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Alamat Profil", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(addressText)
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = SurfaceWhite,
+                border = BorderStroke(1.dp, BorderLight)
+            ) {
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(BrandPrimarySoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Kota & Lokasi Akun",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary
+                            )
+                            Text(
+                                text = addressText,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        color = BorderLight
+                    )
+
                     OutlinedTextField(
                         value = vm.tmpAddr,
                         onValueChange = { vm.tmpAddr = it },
-                        label = { Text("Ubah Alamat (teks)") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("Ubah Kota / Alamat") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = arsipTextFieldColors()
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = onPickMap,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, BrandPrimary)
                     ) {
-                        Text("Pilih Lokasi di Peta")
+                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pilih Lokasi di Peta", fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = { vm.saveAddress() },
                         enabled = !vm.busy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandPrimary)
                     ) {
-                        Text("Simpan Alamat")
+                        Text("Simpan Lokasi", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
+        // Logout Button
         item {
-            Spacer(modifier = Modifier.height(24.dp))
             OutlinedButton(
                 onClick = { vm.logout(); onLoggedOut() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    .padding(horizontal = 20.dp)
+                    .height(50.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, StatusUnavailableText.copy(alpha = 0.4f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = StatusUnavailableBg,
+                    contentColor = StatusUnavailableText
+                )
             ) {
-                Text("Logout")
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Keluar Akun", fontWeight = FontWeight.Bold)
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -160,6 +231,7 @@ fun ProfileScreen(
 private fun ProfileHeaderContent(
     photoUrl: String?,
     displayName: String,
+    cityBadge: String,
     nameInput: String,
     onNameChange: (String) -> Unit,
     onSaveName: () -> Unit,
@@ -170,88 +242,98 @@ private fun ProfileHeaderContent(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(280.dp)
             .background(
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(bottomStartPercent = 50, bottomEndPercent = 50)
-            ),
+                Brush.verticalGradient(
+                    colors = listOf(BrandPrimarySoft, BgCanvas)
+                )
+            )
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(120.dp),
+                modifier = Modifier.size(104.dp),
                 contentAlignment = Alignment.BottomEnd
             ) {
-                Box(
+                Surface(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(4.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center
+                        .shadow(10.dp, CircleShape, spotColor = BrandPrimary.copy(alpha = 0.22f)),
+                    shape = CircleShape,
+                    color = SurfaceWhite,
+                    border = BorderStroke(3.dp, SurfaceWhite)
                 ) {
                     if (!photoUrl.isNullOrBlank()) {
                         AsyncImage(
                             model = photoUrl,
                             contentDescription = "Foto Profil",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
                         )
                     } else {
-                        Text(
-                            text = displayName.firstOrNull()?.uppercase() ?: "U",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(BrandPrimarySoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = displayName.firstOrNull()?.uppercase() ?: "U",
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary
+                            )
+                        }
                     }
                 }
 
-                IconButton(
-                    onClick = onPickPhoto,
+                Surface(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
-                        .border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                        .align(Alignment.BottomEnd)
+                        .border(2.dp, SurfaceWhite, CircleShape)
+                        .clickable(onClick = onPickPhoto),
+                    shape = CircleShape,
+                    color = BrandPrimary
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = "Ubah Foto",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Ubah Foto",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
 
+            Spacer(modifier = Modifier.height(14.dp))
 
             if (isEditingName) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = onNameChange,
                         label = { Text("Nama Baru") },
                         singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onPrimary,
-                            cursorColor = MaterialTheme.colorScheme.onPrimary,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedIndicatorColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-                            focusedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedLabelColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                        ),
-                        modifier = Modifier.width(200.dp)
+                        modifier = Modifier.width(210.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = arsipTextFieldColors()
                     )
-                    IconButton(onClick = { onSaveName(); isEditingName = false }) {
-                        Icon(Icons.Default.Check, contentDescription = "Simpan Nama", tint = Color.White)
+                    Surface(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clickable { onSaveName(); isEditingName = false },
+                        shape = CircleShape,
+                        color = BrandPrimary
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, contentDescription = "Simpan Nama", tint = Color.White)
+                        }
                     }
                 }
             } else {
@@ -260,86 +342,44 @@ private fun ProfileHeaderContent(
                         text = displayName,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = TextPrimary
                     )
                     IconButton(onClick = { isEditingName = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Ubah Nama", tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-// --- FUNGSI PREVIEW ---
-@Preview(showBackground = true, name = "Halaman Profil")
-@Composable
-private fun ProfileScreenPreview() {
-    val dummyDisplayName by remember { mutableStateOf("Budi Setiawan") }
-    val dummyPhotoUrl by remember { mutableStateOf<String?>("https://randomuser.me/api/portraits/men/1.jpg") }
-    val dummyAddressText by remember { mutableStateOf("Jl. Pahlawan No. 45, Purwokerto, Jawa Tengah, Indonesia") }
-
-    MaterialTheme {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            item {
-                ProfileHeaderContent(
-                    photoUrl = dummyPhotoUrl,
-                    displayName = dummyDisplayName,
-                    nameInput = dummyDisplayName, // Untuk simulasi edit
-                    onNameChange = { /* Aksi ubah nama */ },
-                    onSaveName = { /* Aksi simpan nama */ },
-                    onPickPhoto = { /* Aksi pick photo */ }
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Alamat Profil", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        Text(dummyAddressText)
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-                        OutlinedTextField(
-                            value = dummyAddressText, // Menggunakan dummyAddressText untuk simulasi input
-                            onValueChange = { /* Aksi ubah teks alamat */ },
-                            label = { Text("Ubah Alamat (teks)") },
-                            modifier = Modifier.fillMaxWidth()
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Ubah Nama",
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { /* Aksi pilih lokasi */ },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Pilih Lokasi di Peta")
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = { /* Aksi simpan alamat */ },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Simpan Alamat")
-                        }
                     }
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(24.dp))
-                OutlinedButton(
-                    onClick = { /* Aksi logout */ },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            if (cityBadge.isNotBlank() && cityBadge != "Kota belum diatur") {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.dp, BorderLight)
                 ) {
-                    Text("Logout")
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = cityBadge,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

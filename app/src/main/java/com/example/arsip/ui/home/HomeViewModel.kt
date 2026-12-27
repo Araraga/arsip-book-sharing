@@ -6,22 +6,21 @@ import androidx.lifecycle.viewModelScope
 import com.example.arsip.data.Book
 import com.example.arsip.data.BooksRepository
 import com.example.arsip.data.ProfileRepository
+import com.example.arsip.ui.map.calculateDistanceKm
+import com.example.arsip.ui.map.geocodeAddressText
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 data class HomeState(
     val userName: String = "User",
+    val userCity: String = "",
     val userPhotoUrl: String? = null,
     val searchQuery: String = "",
     val selectedFilter: String = "terdekat",
-    val radiusKm: Float = 5f,
+    val radiusKm: Float = 25f,
     val userLocation: LatLng? = null,
     val allBooks: List<Book> = emptyList(),
     val nearbyBooks: List<Book> = emptyList(),
@@ -30,13 +29,14 @@ data class HomeState(
     val errorMessage: String? = null
 ) {
     fun calculateDistance(book: Book): String {
-        val area = book.addressText.split(",").firstOrNull()?.trim() ?: "Lokasi tidak diketahui"
+        val area = book.addressText.split(",").firstOrNull()?.trim()?.ifBlank { null }
+            ?: "Lokasi tidak diketahui"
 
         if (userLocation == null || book.lat == null || book.lng == null) {
             return area
         }
 
-        val distance = calculateDistanceInKm(
+        val distance = calculateDistanceKm(
             userLocation.latitude,
             userLocation.longitude,
             book.lat,
@@ -51,17 +51,6 @@ data class HomeState(
 
         return "$area • $distanceString"
     }
-
-    private fun calculateDistanceInKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val earthRadius = 6371.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = sin(dLat / 2) * sin(dLat / 2) +
-                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLng / 2) * sin(dLng / 2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        return earthRadius * c
-    }
 }
 
 @HiltViewModel
@@ -74,103 +63,73 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            try {
-                loadUserProfile()
-                loadBooks()
-            } catch (e: Exception) {
-                Log.e("HomeViewModel", "Init error", e)
-                _state.update { it.copy(isLoading = false, userName = "User") }
-            }
-        }
+        loadUserProfile()
+        loadBooks()
     }
 
     private fun loadUserProfile() {
         viewModelScope.launch {
-            try {
-                profileRepository.meFlow()
-                    .catch { e ->
-                        Log.e("HomeViewModel", "Error loading profile", e)
-                        emit(null)
-                    }
-                    .collectLatest { userProfile ->
-                        Log.d("HomeViewModelDebug", "User Profile Diterima: $userProfile")
-
-                        val userLocation = userProfile?.let { profile ->
-                            if (profile.latitude != 0.0 || profile.longitude != 0.0) {
-                                LatLng(profile.latitude, profile.longitude)
-                            } else {
-                                null
-                            }
-                        }
-
-                        Log.d("HomeViewModelDebug", "userLocation di-set ke: $userLocation")
-
-                        _state.update {
-                            it.copy(
-                                userName = userProfile?.displayName?.ifBlank { "User" } ?: "User",
-                                userPhotoUrl = userProfile?.photoUrl,
-                                userLocation = userLocation
-                            )
-                        }
-                        applyFilters()
-                    }
-            } catch (e: Exception) {
-                Log.e("HomeViewModel", "Error in loadUserProfile", e)
-                _state.update {
-                    it.copy(
-                        userName = "User",
-                        userLocation = null
-                    )
+            profileRepository.meFlow()
+                .catch { e ->
+                    Log.e("HomeViewModel", "Error loading profile", e)
+                    emit(null)
                 }
-                applyFilters()
-            }
+                .collectLatest { userProfile ->
+                    var userLocation = userProfile?.let { profile ->
+                        if (profile.latitude != 0.0 || profile.longitude != 0.0) {
+                            LatLng(profile.latitude, profile.longitude)
+                        } else {
+                            null
+                        }
+                    }
+
+                    val cityLabel = userProfile?.address
+                        ?.split(",")
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+
+                    if (userLocation == null && !userProfile?.address.isNullOrBlank()) {
+                        val gp = runCatching { geocodeAddressText(userProfile!!.address) }.getOrNull()
+                        if (gp != null) {
+                            userLocation = LatLng(gp.latitude, gp.longitude)
+                        }
+                    }
+
+                    _state.update {
+                        it.copy(
+                            userName = userProfile?.displayName?.takeIf { n -> n.isNotBlank() && n != "-" } ?: "Pembaca",
+                            userCity = cityLabel,
+                            userPhotoUrl = userProfile?.photoUrl?.takeIf { u -> u.isNotBlank() },
+                            userLocation = userLocation
+                        )
+                    }
+                    applyFilters()
+                }
         }
     }
 
     fun loadBooks() {
         viewModelScope.launch {
-            try {
-                _state.update { it.copy(isLoading = true, errorMessage = null) }
+            _state.update { it.copy(isLoading = true, errorMessage = null) }
 
-                booksRepository.allBooksFlow()
-                    .catch { e ->
-                        Log.e("HomeViewModel", "Error loading books", e)
-                        emit(emptyList())
-                    }
-                    .collectLatest { books ->
-                        try {
-                            val filtered = filterBooks(books)
-                            _state.update { currentState ->
-                                currentState.copy(
-                                    allBooks = books,
-                                    nearbyBooks = filtered,
-                                    highlightedBooks = books.filter { it.isAvailable }.take(5),
-                                    isLoading = false,
-                                    errorMessage = null
-                                )
-                            }
-                        } catch (e: Exception) {
-                            Log.e("HomeViewModel", "Error filtering books", e)
-                            _state.update {
-                                it.copy(
-                                    allBooks = books,
-                                    nearbyBooks = books,
-                                    highlightedBooks = books.take(5),
-                                    isLoading = false
-                                )
-                            }
-                        }
-                    }
-            } catch (e: Exception) {
-                Log.e("HomeViewModel", "Error in loadBooks", e)
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = null
-                    )
+            booksRepository.allBooksFlow()
+                .catch { e ->
+                    Log.e("HomeViewModel", "Error loading books", e)
+                    emit(emptyList())
                 }
-            }
+                .collectLatest { books ->
+                    val filtered = filterBooks(books)
+                    _state.update { currentState ->
+                        currentState.copy(
+                            allBooks = books,
+                            nearbyBooks = filtered,
+                            highlightedBooks = books.filter { it.isAvailable }.take(6),
+                            isLoading = false,
+                            errorMessage = null
+                        )
+                    }
+                }
         }
     }
 
@@ -184,22 +143,15 @@ class HomeViewModel @Inject constructor(
         applyFilters()
     }
 
-    fun onRadiusChange(radius: Float) {
-        _state.update { it.copy(radiusKm = radius) }
-        applyFilters()
-    }
-
     fun onLocationPermissionGranted() {
         loadUserProfile()
     }
 
     private fun applyFilters() {
-        try {
+        runCatching {
             val currentState = _state.value
             val filtered = filterBooks(currentState.allBooks)
             _state.update { it.copy(nearbyBooks = filtered) }
-        } catch (e: Exception) {
-            Log.e("HomeViewModel", "Error applying filters", e)
         }
     }
 
@@ -207,17 +159,16 @@ class HomeViewModel @Inject constructor(
         val currentState = _state.value
         val currentUserId = booksRepository.getCurrentUserId()
 
-        var filteredBooks = books.filter { it.ownerId != currentUserId }
-
-        filteredBooks = filteredBooks.filter { it.isAvailable }
+        var filteredBooks = books.filter { it.ownerId != currentUserId && it.isAvailable }
 
         if (currentState.searchQuery.isNotBlank()) {
             val query = currentState.searchQuery.lowercase()
             filteredBooks = filteredBooks.filter { book ->
                 book.title.lowercase().contains(query) ||
-                        book.author.lowercase().contains(query) ||
-                        book.category.lowercase().contains(query) ||
-                        book.desc.lowercase().contains(query)
+                    book.author.lowercase().contains(query) ||
+                    book.category.lowercase().contains(query) ||
+                    book.desc.lowercase().contains(query) ||
+                    book.addressText.lowercase().contains(query)
             }
         }
 
@@ -225,19 +176,18 @@ class HomeViewModel @Inject constructor(
         if (userLocation != null && currentState.selectedFilter == "terdekat") {
             filteredBooks = filteredBooks.filter { book ->
                 if (book.lat != null && book.lng != null) {
-                    val distance = calculateDistanceInKm(
+                    calculateDistanceKm(
                         userLocation.latitude,
                         userLocation.longitude,
                         book.lat,
                         book.lng
-                    )
-                    distance <= 25.0
+                    ) <= 25.0
                 } else {
                     false
                 }
             }.sortedBy { book ->
                 if (book.lat != null && book.lng != null) {
-                    calculateDistanceInKm(
+                    calculateDistanceKm(
                         userLocation.latitude,
                         userLocation.longitude,
                         book.lat,
@@ -248,20 +198,11 @@ class HomeViewModel @Inject constructor(
                 }
             }
         } else if (currentState.selectedFilter == "terbaru") {
-            filteredBooks = filteredBooks.sortedByDescending { it.createdAt.toDate().time }
+            filteredBooks = filteredBooks.sortedByDescending {
+                runCatching { it.createdAt.toDate().time }.getOrDefault(0L)
+            }
         }
 
         return filteredBooks
-    }
-
-    private fun calculateDistanceInKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val earthRadius = 6371.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = sin(dLat / 2) * sin(dLat / 2) +
-                cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) *
-                sin(dLng / 2) * sin(dLng / 2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        return earthRadius * c
     }
 }

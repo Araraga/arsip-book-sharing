@@ -42,11 +42,14 @@ class ProfileViewModel @Inject constructor(
         val uid = auth.currentUser?.uid
         if (uid != null) {
             reg = db.collection("users").document(uid)
-                .addSnapshotListener { ds, _ ->
-                    _snap.value = ds
-                    tmpAddr = ds?.getString("addressText") ?: ""
-                    tmpLat  = ds?.getDouble("lat")?.toString() ?: ""
-                    tmpLng  = ds?.getDouble("lng")?.toString() ?: ""
+                .addSnapshotListener { ds, err ->
+                    if (err != null) return@addSnapshotListener
+                    runCatching {
+                        _snap.value = ds
+                        tmpAddr = ds?.getString("addressText") ?: ""
+                        tmpLat = (ds?.get("lat") as? Number)?.toDouble()?.toString() ?: ""
+                        tmpLng = (ds?.get("lng") as? Number)?.toDouble()?.toString() ?: ""
+                    }
                 }
         }
     }
